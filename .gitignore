@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets and local config. Only the example file is tracked.
+.env
+.env.*
+!.env.example
+
+# Upload staging folder: its contents are server files, not source
+uploads/*
+!uploads/.gitkeep
+
+# Logs, editor, and OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Coverage
+coverage/
+.nyc_output/

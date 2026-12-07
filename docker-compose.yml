@@ -1,0 +1,49 @@
+# Runs the MCP server in a container that joins your tailnet through a Tailscale sidecar.
+#
+# The MCP container shares the sidecar's network namespace, so it publishes no ports on the
+# host. The only way in is the tailnet: http://<TS_HOSTNAME>:3000/mcp (or the 100.x address).
+#
+# Setup: copy .env.example to .env, fill it in, then `docker compose up -d --build`.
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: ${TS_HOSTNAME:-pufferpanel-mcp}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?Set TS_AUTHKEY in .env (see .env.example)}
+      TS_HOSTNAME: ${TS_HOSTNAME:-pufferpanel-mcp}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: unless-stopped
+
+  mcp:
+    build: .
+    image: pufferpanel-mcp:local
+    # Share the sidecar's network so the tailnet interface reaches this container directly.
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    init: true
+    # Pass only what the server needs. Listing variables explicitly keeps TS_AUTHKEY out of this container.
+    environment:
+      PUFFERPANEL_URL: ${PUFFERPANEL_URL:?Set PUFFERPANEL_URL in .env}
+      PUFFERPANEL_CLIENT_ID: ${PUFFERPANEL_CLIENT_ID:?Set PUFFERPANEL_CLIENT_ID in .env}
+      PUFFERPANEL_CLIENT_SECRET: ${PUFFERPANEL_CLIENT_SECRET:?Set PUFFERPANEL_CLIENT_SECRET in .env}
+      PUFFERPANEL_TIMEOUT_MS: ${PUFFERPANEL_TIMEOUT_MS:-30000}
+      CURSEFORGE_API_KEY: ${CURSEFORGE_API_KEY:-}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN in .env (see .env.example)}
+      MCP_HTTP_PORT: "3000"
+      # Uploads read from /uploads inside the container. Mount a host folder there (read-only).
+      PUFFERPANEL_UPLOAD_DIR: /uploads
+    volumes:
+      - ${PUFFERPANEL_UPLOAD_HOST_DIR:-./uploads}:/uploads:ro
+    restart: unless-stopped
+
+volumes:
+  tailscale-state:
